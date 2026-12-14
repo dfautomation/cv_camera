@@ -1,0 +1,31 @@
+# Arducam B044101 (5MP AF USB, 63D x 50H x 38V deg FOV) - THEORETICAL values, not calibrated.
+# fx = fy = (width / 2) / tan(HFOV / 2), HFOV = 50 deg (datasheet). Principal point = image centre. Distortion unknown (zero).
+# Assumes the 640x480 mode uses the full sensor width (scaled, not cropped). Replace with a real calibration.
+image_width: 640
+image_height: 480
+camera_name: arducam
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [686.242, 0, 319.5, 0, 686.242, 239.5, 0, 0, 1]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [0, 0, 0, 0, 0]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [686.242, 0, 319.5, 0, 0, 686.242, 239.5, 0, 0, 0, 1, 0]
+binning_x: 0
+binning_y: 0
+roi:
+  x_offset: 0
+  y_offset: 0
+  height: 0
+  width: 0
+  do_rectify: false
