@@ -3,7 +3,10 @@
   <arg name="device_path" default="$(eval '/dev/' + (('arducam_' + serial_no) if serial_no else 'video0'))" />
   <arg name="camera" default="camera1" />
   <arg name="width" default="1280" />
-  <arg name="camera_info_url" default="file:///$(find cv_camera)/param/arducam_$(arg width).yaml" />
+  <!-- camera model: '' (legacy arducam_<width>.yaml) or 'b044101' (Arducam B044101, width 640 only) -->
+  <arg name="model" default="" />
+  <arg name="model_suffix" default="$(eval ('_' + model) if model else '')" />
+  <arg name="camera_info_url" default="file:///$(find cv_camera)/param/arducam$(arg model_suffix)_$(arg width).yaml" />
 
   <group ns="$(arg camera)">
     <node pkg="cv_camera" type="cv_camera_node" name="color">
