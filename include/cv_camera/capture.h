@@ -154,11 +154,21 @@ public:
    */
   bool setPropertyFromParam(int property_id, const std::string &param_name);
 
+  /**
+   * @brief set every CV_PROP_* that has a cv_cap_prop_* param (on open and on reconnect)
+   */
+  void setPropertiesFromParams();
+
 private:
   /**
    * @brief rescale camera calibration to another resolution
    */
   void rescaleCameraInfo(int width, int height);
+
+  /**
+   * @brief grab until the frame is younger than one frame period past the dequeue latency, so retrieve() returns the newest frame
+   */
+  bool grabLatest();
 
   /**
    * @brief node handle for advertise.
@@ -235,6 +245,11 @@ private:
    * @brief capture_delay param value
    */
   ros::Duration capture_delay_;
+
+  /**
+   * @brief smallest recent frame age (rises 0.1 ms per grab): the delay from the driver's timestamp to dequeue
+   */
+  double min_age_ms_;
 };
 
 } // namespace cv_camera

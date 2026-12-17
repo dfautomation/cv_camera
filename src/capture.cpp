@@ -20,7 +20,8 @@ Capture::Capture(ros::NodeHandle &node, const std::string &topic_name,
       device_path_(""),
       device_error_(false),
       info_manager_(node_, camera_name),
-      capture_delay_(ros::Duration(node_.param("capture_delay", 0.0)))
+      capture_delay_(ros::Duration(node_.param("capture_delay", 0.0))),
+      min_age_ms_(std::numeric_limits<double>::max())
 {
 }
 
@@ -157,12 +158,18 @@ bool Capture::capture()
       }
       setWidth(info_.width);
       setHeight(info_.height);
+      setPropertiesFromParams();
+      min_age_ms_ = std::numeric_limits<double>::max();  // latency depends on format and exposure
       info_pub_.shutdown();
       device_error_ = false;
     }
   }
 
-  if (cap_.read(bridge_.image))
+  // V4L never overwrites a filled buffer, so even with 1 buffer it holds a frame from just after the last read;
+  // drain it to wait for a fresh one. Video files report 0 and are read in order.
+  const bool got_frame = cap_.get(cv::CAP_PROP_BUFFERSIZE) > 0 ? grabLatest() && cap_.retrieve(bridge_.image)
+                                                               : cap_.read(bridge_.image);
+  if (got_frame)
   {
     ros::Time stamp = ros::Time::now() - capture_delay_;
     bridge_.encoding = bridge_.image.channels() == 3 ? enc::BGR8 : enc::MONO8;
@@ -224,6 +231,65 @@ bool Capture::setPropertyFromParam(int property_id, const std::string &param_nam
     }
   }
   return true;
+}
+
+bool Capture::grabLatest()
+{
+  // after the queued frames are drained, the next grab waits for a new one, so this many grabs always ends fresh
+  const int max_grabs = static_cast<int>(cap_.get(cv::CAP_PROP_BUFFERSIZE)) + 1;
+  const double fps = cap_.get(cv::CAP_PROP_FPS);
+  // shortcut: nominal period, so a frame slowed by auto-exposure can be dropped when the loop is late;
+  // measure it from consecutive timestamps if that shows up
+  // FPS is -1 if the driver can't report it; assume 30 rather than treating every frame as stale
+  const double period_ms = 1000.0 / (fps > 0 ? fps : 30.0);
+  for (int i = 0; i < max_grabs; ++i)
+  {
+    if (!cap_.grab())
+    {
+      return false;
+    }
+    // V4L2 buffer timestamp (CLOCK_MONOTONIC, same clock as SteadyTime). uvcvideo stamps the start of exposure, so even
+    // a just-arrived frame is exposure + transfer old; the smallest recent age is that latency
+    const double age_ms = ros::SteadyTime::now().toSec() * 1000.0 - cap_.get(cv::CAP_PROP_POS_MSEC);
+    if (std::abs(age_ms) > 1000.0)
+    {
+      ROS_WARN_ONCE("Camera frame timestamp is %.0f ms from now: not on the monotonic clock?", age_ms);
+    }
+    // creep up 0.1 ms per grab so a longer exposure (dark scene) raises it; a fresh frame pulls it straight back down
+    min_age_ms_ = std::min(min_age_ms_ + 0.1, age_ms);
+    // queued for less than a period past that latency means no newer frame exists
+    if (age_ms < min_age_ms_ + period_ms)
+    {
+      break;
+    }
+  }
+  return true;
+}
+
+void Capture::setPropertiesFromParams()
+{
+  setPropertyFromParam(cv::CAP_PROP_POS_MSEC, "cv_cap_prop_pos_msec");
+  setPropertyFromParam(cv::CAP_PROP_POS_AVI_RATIO, "cv_cap_prop_pos_avi_ratio");
+  setPropertyFromParam(cv::CAP_PROP_FRAME_WIDTH, "cv_cap_prop_frame_width");
+  setPropertyFromParam(cv::CAP_PROP_FRAME_HEIGHT, "cv_cap_prop_frame_height");
+  setPropertyFromParam(cv::CAP_PROP_FPS, "cv_cap_prop_fps");
+  setPropertyFromParam(cv::CAP_PROP_FOURCC, "cv_cap_prop_fourcc");
+  setPropertyFromParam(cv::CAP_PROP_FRAME_COUNT, "cv_cap_prop_frame_count");
+  setPropertyFromParam(cv::CAP_PROP_FORMAT, "cv_cap_prop_format");
+  setPropertyFromParam(cv::CAP_PROP_MODE, "cv_cap_prop_mode");
+  setPropertyFromParam(cv::CAP_PROP_BRIGHTNESS, "cv_cap_prop_brightness");
+  setPropertyFromParam(cv::CAP_PROP_CONTRAST, "cv_cap_prop_contrast");
+  setPropertyFromParam(cv::CAP_PROP_SATURATION, "cv_cap_prop_saturation");
+  setPropertyFromParam(cv::CAP_PROP_HUE, "cv_cap_prop_hue");
+  setPropertyFromParam(cv::CAP_PROP_GAIN, "cv_cap_prop_gain");
+  setPropertyFromParam(cv::CAP_PROP_EXPOSURE, "cv_cap_prop_exposure");
+  setPropertyFromParam(cv::CAP_PROP_CONVERT_RGB, "cv_cap_prop_convert_rgb");
+
+  setPropertyFromParam(cv::CAP_PROP_RECTIFICATION, "cv_cap_prop_rectification");
+  setPropertyFromParam(cv::CAP_PROP_ISO_SPEED, "cv_cap_prop_iso_speed");
+  setPropertyFromParam(cv::CAP_PROP_WHITE_BALANCE_BLUE_U, "cv_cap_prop_white_balance_u");
+  setPropertyFromParam(cv::CAP_PROP_WHITE_BALANCE_RED_V, "cv_cap_prop_white_balance_v");
+  setPropertyFromParam(cv::CAP_PROP_BUFFERSIZE, "cv_cap_prop_buffersize");
 }
 
 } // namespace cv_camera
