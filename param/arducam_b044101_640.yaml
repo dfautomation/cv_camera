@@ -1,26 +1,28 @@
-# Arducam B044101 (5MP AF USB, 63D x 50H x 38V deg FOV) - THEORETICAL values, not calibrated.
-# fx = fy = (width / 2) / tan(HFOV / 2), HFOV = 50 deg (datasheet). Principal point = image centre. Distortion unknown (zero).
-# Assumes the 640x480 mode uses the full sensor width (scaled, not cropped). Replace with a real calibration.
+# Arducam B044101 (5MP AF USB), 640x480 - CALIBRATED with ROS camera_calibration (2026-12-16).
+# Measured FOV: ~64.5 H x ~50.8 V x ~77 D deg (datasheet states 63D x 50H x 38V; the datasheet values
+# do not match this mode, so do not use them to derive intrinsics).
+# The image from cv_camera is raw (not rectified): use bar_ar_image_is_rectified = false so K and D are used.
+# Calibrated on one unit; lock the focus, and recalibrate per camera for best accuracy.
 image_width: 640
 image_height: 480
 camera_name: arducam
 camera_matrix:
   rows: 3
   cols: 3
-  data: [692.82, 0, 319.5, 0, 692.82, 239.5, 0, 0, 1]
+  data: [507.005556, 0.0, 300.436784, 0.0, 505.653404, 213.541043, 0.0, 0.0, 1.0]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [0, 0, 0, 0, 0]
+  data: [-0.025688, 0.055160, -0.005033, 0.000504, 0.0]
 rectification_matrix:
   rows: 3
   cols: 3
-  data: [1, 0, 0, 0, 1, 0, 0, 0, 1]
+  data: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]
 projection_matrix:
   rows: 3
   cols: 4
-  data: [692.82, 0, 319.5, 0, 0, 692.82, 239.5, 0, 0, 0, 1, 0]
+  data: [510.098724, 0.0, 300.830141, 0.0, 0.0, 508.043701, 210.923087, 0.0, 0.0, 0.0, 1.0, 0.0]
 binning_x: 0
 binning_y: 0
 roi:
